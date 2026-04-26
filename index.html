@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>תרגול אנגלית - מילים ופעלים</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Assistant', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+        .card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+        .input-field {
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px;
+            width: 100%;
+            transition: border-color 0.2s;
+            text-align: center;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #4a90e2;
+        }
+        .btn {
+            cursor: pointer;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        .btn:active { transform: scale(0.95); }
+        .hidden { display: none; }
+        
+        /* Feedback animations */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .feedback { animation: fadeIn 0.5s ease; }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+
+    <!-- מסך בית -->
+    <div id="home-screen" class="card p-8 max-w-md w-full text-center">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6">ברוכים הבאים לתרגול אנגלית!</h1>
+        <p class="text-gray-600 mb-8">מוכן לבחון את הידע שלך במילים ובפעלים מהשיעור?</p>
+        <button onclick="startQuiz()" class="btn bg-blue-600 text-white w-full text-xl hover:bg-blue-700">התחל תרגול</button>
+    </div>
+
+    <!-- מסך שאלה -->
+    <div id="quiz-screen" class="card p-8 max-w-lg w-full hidden">
+        <div class="flex justify-between items-center mb-6">
+            <button onclick="endQuiz()" class="text-red-500 font-bold hover:underline">סיים סיבוב</button>
+            <span id="question-counter" class="text-gray-500 text-sm">שאלה</span>
+        </div>
+
+        <div class="text-center mb-8">
+            <p class="text-sm text-gray-400 mb-1" id="prompt-type"></p>
+            <h2 id="main-word" class="text-4xl font-bold text-blue-600"></h2>
+        </div>
+
+        <div id="inputs-container" class="space-y-4">
+            <!-- שדות קלט ייווצרו כאן דינמית -->
+        </div>
+
+        <button id="submit-btn" onclick="checkAnswer()" class="btn bg-green-500 text-white w-full mt-8 hover:bg-green-600">בדוק תשובה</button>
+
+        <div id="feedback-msg" class="feedback mt-6 text-center text-lg font-bold hidden"></div>
+    </div>
+
+    <!-- מסך סיכום -->
+    <div id="summary-screen" class="card p-8 max-w-2xl w-full hidden">
+        <h2 class="text-3xl font-bold text-center mb-6 text-gray-800">סיכום סיבוב</h2>
+        
+        <div class="grid grid-cols-3 gap-4 text-center mb-8">
+            <div class="p-4 bg-gray-50 rounded-lg">
+                <p class="text-gray-500 text-sm">שאלות</p>
+                <p id="stat-total" class="text-2xl font-bold"></p>
+            </div>
+            <div class="p-4 bg-green-50 rounded-lg">
+                <p class="text-green-600 text-sm">צדקת</p>
+                <p id="stat-correct" class="text-2xl font-bold text-green-600"></p>
+            </div>
+            <div class="p-4 bg-red-50 rounded-lg">
+                <p class="text-red-600 text-sm">טעית</p>
+                <p id="stat-wrong" class="text-2xl font-bold text-red-600"></p>
+            </div>
+        </div>
+
+        <div class="text-center mb-8">
+            <p class="text-lg text-gray-600">ציון סופי:</p>
+            <p id="stat-score" class="text-5xl font-black text-blue-600"></p>
+        </div>
+
+        <div class="flex flex-col space-y-3">
+            <button onclick="toggleReview()" class="btn bg-gray-800 text-white w-full">עיון בתשובות</button>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="shareResult()" class="btn bg-blue-100 text-blue-700">שתף</button>
+                <button onclick="goHome()" class="btn bg-gray-200 text-gray-700">חזרה לבית</button>
+            </div>
+        </div>
+
+        <div id="review-section" class="mt-8 overflow-x-auto hidden">
+            <table class="w-full text-right border-collapse">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="p-2 border">שאלה</th>
+                        <th class="p-2 border">ענית</th>
+                        <th class="p-2 border">תשובה נכונה</th>
+                    </tr>
+                </thead>
+                <tbody id="review-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // --- מאגר נתונים ---
+        
+        // פעלים לא רגילים (מרקע מחברת)
+        const irregularVerbs = [
+            {v1: "fly", v2: "flew", translation: "לטוס"},
+            {v1: "throw", v2: "threw", translation: "לזרוק"},
+            {v1: "draw", v2: "drew", translation: "לצייר"},
+            {v1: "know", v2: "knew", translation: "לדעת"},
+            {v1: "grow", v2: "grew", translation: "לצמוח"},
+            {v1: "blow", v2: "blew", translation: "לנשוף"},
+            {v1: "go", v2: "went", translation: "ללכת"},
+            {v1: "have", v2: "had", translation: "יש"},
+            {v1: "take", v2: "took", translation: "לקחת"},
+            {v1: "see", v2: "saw", translation: "לראות"},
+            {v1: "hear", v2: "heard", translation: "לשמוע"},
+            {v1: "make", v2: "made", translation: "להכין"},
+            {v1: "do", v2: "did", translation: "לעשות"},
+            {v1: "find", v2: "found", translation: "למצוא"},
+            {v1: "eat", v2: "ate", translation: "לאכול"},
+            {v1: "lie", v2: "lay", translation: "לשקר/לשכב"},
+            {v1: "lose", v2: "lost", translation: "להפסיד"},
+            {v1: "win", v2: "won", translation: "לנצח"},
+            {v1: "run", v2: "ran", translation: "לרוץ"},
+            {v1: "buy", v2: "bought", translation: "לקנות"},
+            {v1: "bring", v2: "brought", translation: "להביא"},
+            {v1: "fight", v2: "fought", translation: "להילחם"},
+            {v1: "think", v2: "thought", translation: "לחשוב"},
+            {v1: "catch", v2: "caught", translation: "לתפוס"},
+            {v1: "teach", v2: "taught", translation: "ללמד"},
+            {v1: "sit", v2: "sat", translation: "לשבת"},
+            {v1: "sing", v2: "sang", translation: "לשיר"},
+            {v1: "swim", v2: "swam", translation: "לשחות"},
+            {v1: "drink", v2: "drank", translation: "לשתות"},
+            {v1: "begin", v2: "began", translation: "להתחיל"},
+            {v1: "give", v2: "gave", translation: "לתת"},
+            {v1: "leave", v2: "left", translation: "לעזוב"},
+            {v1: "mean", v2: "meant", translation: "להתכוון"},
+            {v1: "dream", v2: "dreamt", translation: "לחלום"},
+            {v1: "sleep", v2: "slept", translation: "לישון"},
+            {v1: "keep", v2: "kept", translation: "לשמור"},
+            {v1: "feel", v2: "felt", translation: "להרגיש"},
+            {v1: "sweep", v2: "swept", translation: "לטאטא"},
+            {v1: "shut", v2: "shut", translation: "לסגור"},
+            {v1: "put", v2: "put", translation: "לשים"},
+            {v1: "hit", v2: "hit", translation: "להכות"},
+            {v1: "read", v2: "read", translation: "לקרוא"},
+            {v1: "cost", v2: "cost", translation: "לעלות (מחיר)"},
+            {v1: "let", v2: "let", translation: "לאפשר"},
+            {v1: "cut", v2: "cut", translation: "לחתוך"},
+            {v1: "hurt", v2: "hurt", translation: "לפגוע/לכאוב"},
+            {v1: "build", v2: "built", translation: "לבנות"},
+            {v1: "send", v2: "sent", translation: "לשלוח"},
+            {v1: "spend", v2: "spent", translation: "לבזבז/לבלות"},
+            {v1: "lend", v2: "lent", translation: "להלוות"},
+            {v1: "get", v2: "got", translation: "לקבל/להגיע"},
+            {v1: "forget", v2: "forgot", translation: "לשכוח"},
+            {v1: "shoot", v2: "shot", translation: "לירות"},
+            {v1: "speak", v2: "spoke", translation: "לדבר"},
+            {v1: "break", v2: "broke", translation: "לשבור"},
+            {v1: "steal", v2: "stole", translation: "לגנוב"},
+            {v1: "write", v2: "wrote", translation: "לכתוב"},
+            {v1: "ride", v2: "rode", translation: "לרכוב"},
+            {v1: "choose", v2: "chose", translation: "לבחור"},
+            {v1: "drive", v2: "drove", translation: "לנהוג"},
+            {v1: "wake", v2: "woke", translation: "להתעורר"},
+            {v1: "stand", v2: "stood", translation: "לעמוד"},
+            {v1: "understand", v2: "understood", translation: "להבין"},
+            {v1: "come", v2: "came", translation: "לבוא"},
+            {v1: "become", v2: "became", translation: "להפוך ל"}
+        ];
+
+        // מילים כלליות (מרקע חלק)
+        const vocabularyWords = [
+            {en: "across", he: "מעבר"},
+            {en: "agree", he: "להסכים"},
+            {en: "around", he: "מסביב"},
+            {en: "as well as", he: "כמו גם"},
+            {en: "asleep", he: "ישן"},
+            {en: "come along", he: "להצטרף/לבוא"},
+            {en: "Earth", he: "כדור הארץ"},
+            {en: "enough", he: "מספיק"},
+            {en: "especially", he: "במיוחד"},
+            {en: "exactly", he: "בדיוק"},
+            {en: "fairly", he: "די/למדי"},
+            {en: "glasses", he: "משקפיים"},
+            {en: "grow", he: "לגדול"},
+            {en: "hang", he: "לתלות"},
+            {en: "happen", he: "לקרות"},
+            {en: "high", he: "גבוה"},
+            {en: "hill", he: "גבעה"},
+            {en: "however", he: "אולם/למרות זאת"},
+            {en: "immediately", he: "מייד"},
+            {en: "must", he: "חייב"},
+            {en: "narrow", he: "צר"},
+            {en: "not too", he: "לא מדי"},
+            {en: "of course", he: "כמובן"},
+            {en: "part", he: "חלק"},
+            {en: "photo", he: "תמונה"},
+            {en: "probably", he: "כנראה"},
+            {en: "refrigerator", he: "מקרר"},
+            {en: "save", he: "לשמור/להציל"},
+            {en: "simple", he: "פשוט"},
+            {en: "slow", he: "איטי"},
+            {en: "somebody", he: "מישהו"},
+            {en: "stairs", he: "מדרגות"},
+            {en: "steal", he: "לגנוב"},
+            {en: "strange", he: "מוזר"},
+            {en: "suitcase", he: "מזוודה"},
+            {en: "the future", he: "העתיד"},
+            {en: "throw away", he: "לזרוק"},
+            {en: "toothbrush", he: "מברשת שיניים"},
+            {en: "trash", he: "אשפה"},
+            {en: "vacation", he: "חופשה"},
+            {en: "waste", he: "לבזבז/פסולת"},
+            {en: "way", he: "דרך"},
+            {en: "without", he: "בלי"}
+        ];
+
+        // --- ניהול מצב האפליקציה ---
+        let currentPool = [];
+        let sessionHistory = [];
+        let correctCount = 0;
+        let wrongCount = 0;
+        let currentQuestion = null;
+
+        function startQuiz() {
+            // בניית מאגר השאלות האפשריות (כל מילה בכל הצורות שלה)
+            currentPool = [];
+            
+            // פעלים
+            irregularVerbs.forEach(verb => {
+                currentPool.push({type: 'verb', data: verb, show: 'v1'});
+                currentPool.push({type: 'verb', data: verb, show: 'v2'});
+                currentPool.push({type: 'verb', data: verb, show: 'translation'});
+            });
+
+            // אוצר מילים
+            vocabularyWords.forEach(word => {
+                currentPool.push({type: 'vocab', data: word, show: 'en'});
+                currentPool.push({type: 'vocab', data: word, show: 'he'});
+            });
+
+            // ערבוב המאגר
+            currentPool.sort(() => Math.random() - 0.5);
+
+            sessionHistory = [];
+            correctCount = 0;
+            wrongCount = 0;
+
+            showScreen('quiz-screen');
+            nextQuestion();
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.card').forEach(s => s.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            if (currentPool.length === 0) {
+                endQuiz();
+                return;
+            }
+
+            currentQuestion = currentPool.pop();
+            const container = document.getElementById('inputs-container');
+            container.innerHTML = '';
+            
+            document.getElementById('feedback-msg').classList.add('hidden');
+            document.getElementById('question-counter').innerText = `שאלות שנותרו: ${currentPool.length}`;
+
+            if (currentQuestion.type === 'verb') {
+                const {v1, v2, translation} = currentQuestion.data;
+                const show = currentQuestion.show;
+                document.getElementById('main-word').innerText = currentQuestion.data[show];
+                
+                let promptText = "";
+                if (show === 'v1') {
+                    promptText = "צורה V1";
+                    createInput("V2 (Past)", "v2_input");
+                    createInput("תרגום", "trans_input");
+                } else if (show === 'v2') {
+                    promptText = "צורה V2";
+                    createInput("V1 (Base)", "v1_input");
+                    createInput("תרגום", "trans_input");
+                } else {
+                    promptText = "תרגום";
+                    createInput("V1 (Base)", "v1_input");
+                    createInput("V2 (Past)", "v2_input");
+                }
+                document.getElementById('prompt-type').innerText = promptText;
+
+            } else {
+                const {en, he} = currentQuestion.data;
+                const show = currentQuestion.show;
+                document.getElementById('main-word').innerText = currentQuestion.data[show];
+                document.getElementById('prompt-type').innerText = (show === 'en' ? "אנגלית" : "עברית");
+
+                if (show === 'en') {
+                    createInput("תרגום לעברית", "he_input");
+                } else {
+                    createInput("תרגום לאנגלית", "en_input");
+                }
+            }
+        }
+
+        function createInput(label, id) {
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = `
+                <label class="block text-right text-xs text-gray-500 mb-1">${label}</label>
+                <input type="text" id="${id}" class="input-field" autocomplete="off" placeholder="הקלד כאן...">
+            `;
+            document.getElementById('inputs-container').appendChild(wrapper);
+        }
+
+        function checkAnswer() {
+            let isCorrect = true;
+            let userAnswerStr = "";
+            let correctAnswerStr = "";
+
+            if (currentQuestion.type === 'verb') {
+                const {v1, v2, translation} = currentQuestion.data;
+                const show = currentQuestion.show;
+                
+                if (show === 'v1') {
+                    const uv2 = document.getElementById('v2_input').value.trim().toLowerCase();
+                    const utrans = document.getElementById('trans_input').value.trim();
+                    userAnswerStr = `V2: ${uv2}, תרגום: ${utrans}`;
+                    correctAnswerStr = `V2: ${v2}, תרגום: ${translation}`;
+                    if (uv2 !== v2.toLowerCase() || utrans !== translation) isCorrect = false;
+                } else if (show === 'v2') {
+                    const uv1 = document.getElementById('v1_input').value.trim().toLowerCase();
+                    const utrans = document.getElementById('trans_input').value.trim();
+                    userAnswerStr = `V1: ${uv1}, תרגום: ${utrans}`;
+                    correctAnswerStr = `V1: ${v1}, תרגום: ${translation}`;
+                    if (uv1 !== v1.toLowerCase() || utrans !== translation) isCorrect = false;
+                } else {
+                    const uv1 = document.getElementById('v1_input').value.trim().toLowerCase();
+                    const uv2 = document.getElementById('v2_input').value.trim().toLowerCase();
+                    userAnswerStr = `V1: ${uv1}, V2: ${uv2}`;
+                    correctAnswerStr = `V1: ${v1}, V2: ${v2}`;
+                    if (uv1 !== v1.toLowerCase() || uv2 !== v2.toLowerCase()) isCorrect = false;
+                }
+            } else {
+                const {en, he} = currentQuestion.data;
+                if (currentQuestion.show === 'en') {
+                    const uhe = document.getElementById('he_input').value.trim();
+                    userAnswerStr = uhe;
+                    correctAnswerStr = he;
+                    if (uhe !== he) isCorrect = false;
+                } else {
+                    const uen = document.getElementById('en_input').value.trim().toLowerCase();
+                    userAnswerStr = uen;
+                    correctAnswerStr = en.toLowerCase();
+                    if (uen !== en.toLowerCase()) isCorrect = false;
+                }
+            }
+
+            // עדכון היסטוריה
+            sessionHistory.push({
+                question: document.getElementById('main-word').innerText,
+                user: userAnswerStr,
+                correct: correctAnswerStr,
+                isCorrect: isCorrect
+            });
+
+            const feedback = document.getElementById('feedback-msg');
+            feedback.classList.remove('hidden');
+            if (isCorrect) {
+                correctCount++;
+                feedback.innerText = "תשובה נכונה כל הכבוד! 🎉";
+                feedback.className = "feedback mt-6 text-center text-lg font-bold text-green-600";
+            } else {
+                wrongCount++;
+                feedback.innerText = "טעות לא נורא, תצליח בפעם הבאה 😕";
+                feedback.className = "feedback mt-6 text-center text-lg font-bold text-red-600";
+            }
+
+            // השהייה קלה למעבר לשאלה הבאה
+            document.getElementById('submit-btn').disabled = true;
+            setTimeout(() => {
+                document.getElementById('submit-btn').disabled = false;
+                nextQuestion();
+            }, 1800);
+        }
+
+        function endQuiz() {
+            showScreen('summary-screen');
+            const total = correctCount + wrongCount;
+            const score = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-correct').innerText = correctCount;
+            document.getElementById('stat-wrong').innerText = wrongCount;
+            document.getElementById('stat-score').innerText = score + "%";
+
+            // מילוי טבלת עיון
+            const tbody = document.getElementById('review-body');
+            tbody.innerHTML = '';
+            sessionHistory.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = item.isCorrect ? "bg-green-50" : "bg-red-50";
+                tr.innerHTML = `
+                    <td class="p-2 border">${item.question}</td>
+                    <td class="p-2 border">${item.user}</td>
+                    <td class="p-2 border font-bold">${item.correct}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function toggleReview() {
+            const section = document.getElementById('review-section');
+            section.classList.toggle('hidden');
+        }
+
+        function goHome() {
+            showScreen('home-screen');
+        }
+
+        function shareResult() {
+            const score = document.getElementById('stat-score').innerText;
+            const text = `סיימתי תרגול אנגלית וקיבלתי ${score}! 🚀`;
+            
+            if (navigator.share) {
+                navigator.share({
+                    title: 'הציון שלי באנגלית',
+                    text: text,
+                    url: window.location.href
+                }).catch(() => {
+                    copyToClipboard(text);
+                });
+            } else {
+                copyToClipboard(text);
+                alert("התוצאה הועתקה ללוח!");
+            }
+        }
+
+        function copyToClipboard(text) {
+            const dummy = document.createElement("textarea");
+            document.body.appendChild(dummy);
+            dummy.value = text;
+            dummy.select();
+            document.execCommand("copy");
+            document.body.removeChild(dummy);
+        }
+    </script>
+</body>
+</html>
